@@ -6,6 +6,10 @@ timers at `document_start`, and unlocks download controls that are held shut by
 a CSS class or a `disabled` attribute. It cannot shorten a wait the server
 enforces, and does not touch captchas.
 
+It is a **whitelist**: the page script is registered per origin, and an origin
+is registered only after the user turned that site on in the popup and granted
+the permission for it. An ordinary page is never touched.
+
 ## Build and run
 
 ```powershell
@@ -26,9 +30,10 @@ To try it, load the project folder itself with `chrome://extensions` →
 Developer mode → **Load unpacked**. Chrome picks up a change to `src/` on the
 next reload of the extension; `manifest.json` changes need the reload too.
 
-There is no automated test. The check is manual and takes a minute: open a page
-with a countdown, confirm the toolbar popup says *Skipped*, and confirm the
-download button is live before the countdown would have finished.
+There is no automated test. The check is manual and takes a minute: load the
+extension, turn it on for a page with a countdown, reload that page, and confirm
+the popup says *Skipped* and the download button is live before the countdown
+would have finished.
 
 ## Layout
 
@@ -36,24 +41,32 @@ download button is live before the countdown would have finished.
 manifest.json              MV3 manifest; the version lives here and nowhere else
 build.ps1                  packs build\noCountdown_v<version>.zip
 src/page/skip.js           runs in the page's world at document_start: clock, timers, unlock
-src/content/bridge.js      isolated world; answers the popup about the current page
-src/service-worker.js      registers skip.js per settings, and unregisters it per site
-src/popup/                 toolbar popup: per-site switch, global switch
+src/service-worker.js      turns the granted hosts into per-origin registrations
+src/popup/                 toolbar popup: turn-on button, site switch, master switch
 tools/make-icons.ps1       draws the icons from code
 icons/                     generated PNGs, do not edit by hand
 ```
 
 ## What must keep working
 
+- **Nothing is registered until its origin is granted.** `sync()` registers one
+  content script per host, with `matches: ['*://<host>/*']`. A registration on
+  `<all_urls>` would run in every page again, which is the bug this design
+  exists to prevent: a video player or any other site would be patched whether
+  or not the user asked for it.
+- **The permission prompt comes first in the click handler.** In
+  `popup.js`, `chrome.permissions.request` must be the first `await` in
+  `enableHere()`. Any `await` before it uses up the click's gesture and Chrome
+  refuses the request with no prompt and no error the user can see.
+- **Off means off.** Turning a site off removes the host from `hosts` *and*
+  calls `chrome.permissions.remove`, so the site does not keep a granted
+  permission after the user switched it off.
 - **`skip.js` runs before the page's scripts.** It is registered with
   `world: 'MAIN'` and `runAt: 'document_start'`. A page script that captured
   `Date.now` or `setInterval` before it would keep the real ones, and the gate
   would not move. Do not move this work into the isolated world.
-- **The popup never edits the page.** It writes settings; the service worker
-  turns them into a registration. Nothing runs in a page that the user switched
-  off.
 - **A gate is only unlocked when it is both held shut and counting.** Removing
-  `disabled` from a button that has nothing to do with a countdown breaks sites.
+  `disabled` from a control that has nothing to do with a countdown breaks sites.
 - **`skip.js` must never throw into the page.** Every block is wrapped: a
   script that throws at `document_start` can take the page's own scripts down
   with it.
@@ -84,9 +97,18 @@ script needs it — a change to the registration in `sync()` in
 `service-worker.js`, because `skip.js` cannot reach `chrome.storage` from the
 page's world.
 
-## The one thing that looks like a bug
+**Widen what the popup asks for.** `patternOf(host)` builds `*://<host>/*` in
+both `popup.js` and `service-worker.js`; they must agree, or the registration
+will not match the granted origin.
 
-A change to the switch does not reach a page that is already open: a
+## The two things that look like bugs
+
+A change to a switch does not reach a page that is already open: a
 `document_start` script that has run cannot be removed from the document it
 patched. Every change applies on the next navigation, which is why the popup
-says so. Do not try to undo a patch on a live page; reload is the answer.
+says so.
+
+And a site can show *Turn on for this site* while its permission is already
+granted from an earlier session. That is harmless — the request returns `true`
+without a prompt — but it means the button cannot be used to tell whether access
+exists; `chrome.permissions.contains` answers that.

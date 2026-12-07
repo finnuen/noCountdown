@@ -20,6 +20,10 @@
 
 * { box-sizing: border-box; }
 
+/* The hidden attribute has to beat the display rules below, or a control meant
+   to be absent (the switch, the turn-on button) stays on screen. */
+[hidden] { display: none !important; }
+
 body {
   width: 320px;
   margin: 0;
@@ -78,6 +82,23 @@ h1 {
   color: var(--muted);
   font-size: 12px;
 }
+
+button.primary {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--on);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button.primary:hover { filter: brightness(1.08); }
+button.primary:disabled { opacity: 0.45; cursor: default; filter: none; }
 
 footer {
   margin-top: 10px;

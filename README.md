@@ -32,8 +32,17 @@ from outside the store, so a signed package would be a download that does
 nothing. Load unpacked is the way in, and it is the same folder in every
 Chromium browser.
 
-The toolbar button shows the current site and switches the extension off for
-it, without affecting anywhere else.
+## Turning it on
+
+Nothing happens on a site until it is turned on there. Open the page with the
+countdown, click the toolbar icon, and press **Turn on for this site**; the
+browser asks for that one site and nothing else. Reload the page and the gate is
+gone. The same switch turns it off again, and turning it off withdraws the
+access as well.
+
+That is the whole design. A countdown gate gives no advance notice of where it
+will appear, but a video player, a shop and a mail client are never gates, and
+there is no reason for the extension to be running in them.
 
 ## What it does
 
@@ -53,6 +62,9 @@ for this to fire, so an ordinary disabled button is left alone.
 **Reports the tab visible.** Several counters stop while you are looking at
 another tab, so a countdown never ends in a background tab. This one does.
 
+The time patch only ever runs on a site you turned on, and only for the first
+two minutes of a page. Nothing else in the browser sees it.
+
 ## What it will not do
 
 - **Server-enforced waits.** If the host refuses the file until N seconds have
@@ -61,16 +73,17 @@ another tab, so a countdown never ends in a background tab. This one does.
 - **Gates whose link is only created on completion.** The button unlocks, but a
   link that is assembled server-side at t=0 does not exist yet.
 - **Pages that break under a fast clock.** Some sites compute animation or
-  session timing from `Date.now()`. Switch the extension off for that site with
-  the toolbar button; a reload applies the change.
+  session timing from `Date.now()`. Turn the site off again; a reload applies it.
 
 ## Permissions
 
-`<all_urls>` is needed because a countdown gate gives no advance notice of
-where it will appear. The extension reads nothing from a page and sends nothing
-anywhere: no network requests, no analytics, no identifiers. Its only storage is
-`chrome.storage.sync`, holding the on/off switch and the list of sites you
-turned off.
+Access is asked for one origin at a time, when you turn a site on, and the
+extension holds none before that. `activeTab` lets the popup read the address of
+the tab you clicked, so it can offer to turn that page on. Storage is
+`chrome.storage.sync`, holding the on/off switch and the list of sites.
+
+The extension reads nothing from a page and sends nothing anywhere: no network
+requests, no analytics, no identifiers.
 
 ## Development
 

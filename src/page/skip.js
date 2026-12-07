@@ -7,7 +7,7 @@
  * and the real clock, and the patches would do nothing.
  *
  * There is no chrome.* here: this is a plain page script. It reports what it
- * did by marking <html data-nocd>, which src/content/bridge.js reads back.
+ * did by marking <html data-nocd>, which the popup reads back.
  *
  * Two independent jobs:
  *   1. make the page's time pass faster, so a gate that is only a timer ends

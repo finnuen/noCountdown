@@ -16,11 +16,12 @@
         <div id="host" class="host"></div>
         <div id="status" class="muted"></div>
       </div>
-      <label class="switch" title="Skip countdowns on this site">
+      <label class="switch" id="site-switch" title="Skip countdowns on this site" hidden>
         <input type="checkbox" id="site-toggle">
         <span class="track"><span class="thumb"></span></span>
       </label>
     </div>
+    <button id="enable" class="primary" hidden>Turn on for this site</button>
   </section>
 
   <section id="not-a-page" class="note" hidden>
@@ -30,10 +31,10 @@
   <section class="card">
     <div class="row">
       <div class="grow">
-        <div>Skip everywhere</div>
-        <div class="muted">Off leaves every site alone.</div>
+        <div>Extension enabled</div>
+        <div class="muted">Off stops it everywhere, even the sites you turned on.</div>
       </div>
-      <label class="switch" title="Turn the extension off and on">
+      <label class="switch" title="Turn the extension on or off everywhere">
         <input type="checkbox" id="global-toggle">
         <span class="track"><span class="thumb"></span></span>
       </label>

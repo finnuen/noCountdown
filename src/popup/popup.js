@@ -1,11 +1,19 @@
 /*
  * noCountdown — popup.
  *
- * Reads and writes the same two settings the service worker registers the page
- * script from: `enabled` and `disabledHosts`.
+ * The only place the extension asks for access. A site is turned on here, the
+ * permission for that one origin is granted here, and the host is written to
+ * `hosts`; src/service-worker.js turns that list into registrations.
+ *
+ * Nothing else in the extension can cause a page to be touched, which is the
+ * point: a site that was never turned on is never patched.
  */
 const $ = (id) => document.getElementById(id);
-const DEFAULTS = { enabled: true, disabledHosts: [] };
+const DEFAULTS = { enabled: true, hosts: [] };
+
+let current = { host: '', tabId: 0 };
+
+const patternOf = (host) => `*://${host}/*`;
 
 const hostOf = (url) => {
   try {
@@ -21,28 +29,57 @@ async function activeTab() {
   return tab;
 }
 
-async function pageStatus(tabId) {
+// What the page script recorded in <html data-nocd>. Reading it needs only the
+// active tab, which the toolbar click already grants.
+async function readMarks(tabId) {
   try {
-    return await chrome.tabs.sendMessage(tabId, { type: 'nocd:status' }, { frameId: 0 });
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId },
+      func: () => ({
+        ran: document.documentElement.dataset.nocd === '1',
+        unlocked: Number(document.documentElement.dataset.nocdUnlocked || 0),
+      }),
+    });
+    return result?.result ?? null;
   } catch {
-    return null; // no content script here: chrome://, the web store, a PDF
+    return null;
   }
 }
 
-function describe(state) {
-  if (!state.enabled) return 'Paused everywhere.';
-  if (!state.siteOn) return 'Off for this site.';
-  if (!state.page) return 'Reload to apply.';
-  if (!state.page.ran) return 'Not running on this page.';
-  if (state.page.unlocked > 0) return `Skipped ${state.page.unlocked} gate${state.page.unlocked === 1 ? '' : 's'}.`;
-  return 'Watching this page.';
+async function enableHere() {
+  const host = current.host;
+  if (!host) return;
+
+  // The permission prompt has to happen while the click is still the gesture,
+  // so this is the first await in the handler. An await before it breaks the
+  // chain and Chrome refuses the request.
+  const granted = await chrome.permissions.request({ origins: [patternOf(host)] });
+  if (!granted) {
+    $('status').textContent = 'Not turned on.';
+    return;
+  }
+
+  const settings = await chrome.storage.sync.get(DEFAULTS);
+  await chrome.storage.sync.set({ hosts: [...new Set([...settings.hosts, host])] });
+  await render();
+}
+
+async function disableHere() {
+  const host = current.host;
+  if (!host) return;
+
+  const settings = await chrome.storage.sync.get(DEFAULTS);
+  await chrome.storage.sync.set({ hosts: settings.hosts.filter((h) => h !== host) });
+  // Off means off: the site is not left holding a granted permission.
+  await chrome.permissions.remove({ origins: [patternOf(host)] }).catch(() => {});
+  await render();
 }
 
 async function render() {
   const settings = await chrome.storage.sync.get(DEFAULTS);
   const tab = await activeTab();
   const host = hostOf(tab?.url ?? '');
-  const page = host && tab?.id ? await pageStatus(tab.id) : null;
+  current = { host, tabId: tab?.id ?? 0 };
 
   $('version').textContent = `v${chrome.runtime.getManifest().version}`;
   $('global-toggle').checked = settings.enabled !== false;
@@ -53,32 +90,42 @@ async function render() {
     return;
   }
 
-  const siteOn = !settings.disabledHosts.includes(host);
+  const enabled = settings.enabled !== false;
+  const on = settings.hosts.includes(host);
+
   $('not-a-page').hidden = true;
   $('site-card').hidden = false;
   $('host').textContent = host;
-  $('site-toggle').checked = siteOn;
-  $('site-toggle').disabled = !settings.enabled;
-  $('status').textContent = describe({ enabled: settings.enabled !== false, siteOn, page });
+  $('site-switch').hidden = !on;
+  $('enable').hidden = on;
+  $('site-toggle').checked = on;
+  $('site-toggle').disabled = !enabled;
+  $('enable').disabled = !enabled;
+
+  let status;
+  if (!enabled) {
+    status = 'Paused everywhere.';
+  } else if (!on) {
+    status = 'Not turned on for this site.';
+  } else {
+    const marks = await readMarks(current.tabId);
+    if (!marks || !marks.ran) status = 'Reload to apply.';
+    else if (marks.unlocked > 0) status = `Skipped ${marks.unlocked} gate${marks.unlocked === 1 ? '' : 's'}.`;
+    else status = 'Watching this page.';
+  }
+  $('status').textContent = status;
 }
 
-async function toggleSite(on) {
-  const host = $('host').textContent;
-  if (!host) return;
-  const { disabledHosts } = await chrome.storage.sync.get(DEFAULTS);
-  const next = on
-    ? disabledHosts.filter((h) => h !== host)
-    : [...new Set([...disabledHosts, host])];
-  await chrome.storage.sync.set({ disabledHosts: next });
-  render();
-}
+$('enable').addEventListener('click', () => { enableHere(); });
 
-async function toggleGlobal(on) {
-  await chrome.storage.sync.set({ enabled: on });
-  render();
-}
+$('site-toggle').addEventListener('change', (e) => {
+  if (e.target.checked) enableHere();
+  else disableHere();
+});
 
-$('site-toggle').addEventListener('change', (e) => toggleSite(e.target.checked));
-$('global-toggle').addEventListener('change', (e) => toggleGlobal(e.target.checked));
+$('global-toggle').addEventListener('change', async (e) => {
+  await chrome.storage.sync.set({ enabled: e.target.checked });
+  await render();
+});
 
 render();
