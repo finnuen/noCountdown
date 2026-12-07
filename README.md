@@ -17,6 +17,8 @@ It cannot help where the **server** waits — a link that is only valid after N
 seconds, a page that polls until the host says *ready*, or a captcha. No browser
 extension can, and this one does not pretend to.
 
+![The popup on a site that has not been turned on yet](docs/nocountdown-popup.png)
+
 ## Install
 
 1. Download and unzip `noCountdown.zip`, or clone this repository.
