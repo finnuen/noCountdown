@@ -1,0 +1,11 @@
+# Build output
+build/
+*.zip
+*.crx
+
+# Secrets
+.env
+
+# Junk Windows and Finder leave behind
+.DS_Store
+Thumbs.db

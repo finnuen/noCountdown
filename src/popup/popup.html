@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>noCountdown</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>noCountdown</h1>
+  </header>
+
+  <section id="site-card" class="card" hidden>
+    <div class="row">
+      <div class="grow">
+        <div id="host" class="host"></div>
+        <div id="status" class="muted"></div>
+      </div>
+      <label class="switch" title="Skip countdowns on this site">
+        <input type="checkbox" id="site-toggle">
+        <span class="track"><span class="thumb"></span></span>
+      </label>
+    </div>
+  </section>
+
+  <section id="not-a-page" class="note" hidden>
+    This tab is not a web page, so there is nothing to skip.
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <div class="grow">
+        <div>Skip everywhere</div>
+        <div class="muted">Off leaves every site alone.</div>
+      </div>
+      <label class="switch" title="Turn the extension off and on">
+        <input type="checkbox" id="global-toggle">
+        <span class="track"><span class="thumb"></span></span>
+      </label>
+    </div>
+  </section>
+
+  <footer>
+    <div class="muted">A change here reaches this page after a reload.</div>
+    <div class="foot-row">
+      <span id="version" class="muted"></span>
+      <a id="updates" href="https://github.com/finnuen/noCountdown/releases/latest"
+         target="_blank" rel="noreferrer">Check for updates</a>
+    </div>
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>
